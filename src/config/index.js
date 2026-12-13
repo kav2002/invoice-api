@@ -9,12 +9,13 @@ const STATES = require('../constants/states');
 const num = (value, fallback) => (value === undefined || value === '' ? fallback : Number(value));
 
 function buildConfig(env = process.env) {
+  const isRelativePath = typeof env.DB_PATH === 'string' && /^\.[\\/]/.test(env.DB_PATH);
   const config = {
     env: env.NODE_ENV || 'development',
     port: num(env.PORT, 3000),
-    dbPath: env.DB_PATH || './data/invoices.db',
+    dbPath: env.VERCEL && (!env.DB_PATH || isRelativePath) ? '/tmp/invoices.db' : (env.DB_PATH || './data/invoices.db'),
     gstRate: num(env.GST_RATE, 18), // percent
-    trustProxy: env.TRUST_PROXY === 'true', // set true when deployed behind a proxy (Render, Nginx)
+    trustProxy: env.VERCEL || env.RENDER ? true : env.TRUST_PROXY === 'true', // always trust proxy on Vercel/Render
     corsOrigins: (env.CORS_ORIGINS || '').split(',').map((s) => s.trim()).filter(Boolean),
     rateLimitMax: num(env.RATE_LIMIT_MAX, 600), // requests per 15 min per IP (all routes)
     createLimitMax: num(env.CREATE_LIMIT_MAX, 30), // invoice creations per 15 min per IP

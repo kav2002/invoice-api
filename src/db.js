@@ -1,6 +1,23 @@
 const fs = require('fs');
 const path = require('path');
-const Database = require('better-sqlite3');
+
+/**
+ * Use static platform prebuild imports on Vercel so the serverless bundler
+ * traces and packages the native .node binary automatically.
+ */
+function loadDatabase() {
+  if (process.env.VERCEL && process.platform === 'linux') {
+    try {
+      if (process.arch === 'arm64') return require('better-sqlite3/linux-arm64');
+      if (process.arch === 'x64') return require('better-sqlite3/linux-x64');
+    } catch {
+      return require('better-sqlite3');
+    }
+  }
+  return require('better-sqlite3');
+}
+
+const Database = loadDatabase();
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS invoices (
@@ -41,7 +58,11 @@ CREATE INDEX IF NOT EXISTS idx_items_invoice ON invoice_items(invoice_id);
 function createDb(dbPath) {
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
   const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
+  try {
+    db.pragma('journal_mode = WAL');
+  } catch {
+    // Ephemeral/serverless filesystems may not support WAL mode.
+  }
   db.pragma('foreign_keys = ON');
   db.exec(SCHEMA);
   return db;

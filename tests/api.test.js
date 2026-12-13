@@ -228,4 +228,13 @@ describe('Security', () => {
     const list = await request(app).get('/api/invoices');
     expect(list.body.meta.total).toBe(1);
   });
+
+  test('Vercel/Render config defaults to writable /tmp db and trustProxy=true', () => {
+    const vercelCfg = buildConfig({ VERCEL: '1', DB_PATH: './data/invoices.db' });
+    expect(vercelCfg.dbPath).toBe('/tmp/invoices.db');
+    expect(vercelCfg.trustProxy).toBe(true);
+    const renderCfg = buildConfig({ RENDER: 'true' });
+    expect(renderCfg.dbPath).toBe('./data/invoices.db');
+    expect(renderCfg.trustProxy).toBe(true);
+  });
 });
