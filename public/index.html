@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice desk: GST invoices</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <h1>Invoice desk</h1>
+      <p>Every total and GST amount is calculated by the server as you type.</p>
+    </div>
+    <span class="badge">Prototype with synthetic data</span>
+  </header>
+
+  <main class="layout">
+    <section class="panel form-panel" aria-labelledby="form-title">
+      <h2 id="form-title">New invoice</h2>
+      <form id="invoice-form" novalidate>
+        <div class="field">
+          <label for="customerName">Customer name</label>
+          <input id="customerName" autocomplete="off" maxlength="100" placeholder="Sunrise Traders">
+        </div>
+        <div class="row">
+          <div class="field">
+            <label for="customerState">Customer state</label>
+            <select id="customerState"></select>
+          </div>
+          <div class="field">
+            <label for="customerGstin">Customer GSTIN (optional)</label>
+            <input id="customerGstin" autocomplete="off" maxlength="15" placeholder="29ABCDE1234F1Z5">
+          </div>
+        </div>
+
+        <fieldset class="items">
+          <legend>Items</legend>
+          <div id="items"></div>
+          <button type="button" id="add-item" class="secondary">Add item</button>
+        </fieldset>
+
+        <div class="field discount">
+          <label for="discount">Discount (%)</label>
+          <input id="discount" type="number" min="0" max="50" step="0.01" value="0" inputmode="decimal">
+        </div>
+
+        <div id="form-errors" class="errors" role="alert" hidden></div>
+        <button type="submit" id="submit" class="primary">Generate invoice</button>
+      </form>
+    </section>
+
+    <section class="preview-col" aria-label="Invoice preview">
+      <p id="status" class="status" aria-live="polite"></p>
+      <article id="invoice" class="paper"></article>
+      <div id="actions" class="actions" hidden>
+        <button type="button" id="print" class="primary">Print or save as PDF</button>
+        <button type="button" id="new" class="secondary">New invoice</button>
+      </div>
+    </section>
+  </main>
+
+  <section class="recent panel" aria-labelledby="recent-title">
+    <h2 id="recent-title">Recent invoices</h2>
+    <ul id="recent" class="recent-list"></ul>
+  </section>
+
+  <script src="app.js"></script>
+</body>
+</html>
