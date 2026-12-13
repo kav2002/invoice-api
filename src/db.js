@@ -1,24 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 
-/**
- * Use static platform prebuild imports on Vercel so the serverless bundler
- * traces and packages the native .node binary automatically.
- */
-function loadDatabase() {
-  if (process.env.VERCEL && process.platform === 'linux') {
-    try {
-      if (process.arch === 'arm64') return require('better-sqlite3/linux-arm64');
-      if (process.arch === 'x64') return require('better-sqlite3/linux-x64');
-    } catch {
-      return require('better-sqlite3');
-    }
-  }
-  return require('better-sqlite3');
-}
-
-const Database = loadDatabase();
-
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS invoices (
   id                INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,10 +36,89 @@ CREATE TABLE IF NOT EXISTS invoice_items (
 CREATE INDEX IF NOT EXISTS idx_items_invoice ON invoice_items(invoice_id);
 `;
 
+function bindWasmParams(args) {
+  if (args.length === 0) return undefined;
+  if (args.length === 1 && args[0] && typeof args[0] === 'object' && !Array.isArray(args[0]) && !Buffer.isBuffer(args[0])) {
+    const bound = {};
+    for (const [k, v] of Object.entries(args[0])) {
+      const key = k.startsWith('@') || k.startsWith(':') || k.startsWith('$') ? k : `@${k}`;
+      bound[key] = v;
+    }
+    return bound;
+  }
+  return args;
+}
+
+/**
+ * Wraps node-sqlite3-wasm with the subset of the better-sqlite3 API used by
+ * this app, so serverless environments (Vercel) run without native C++ addons.
+ */
+function openWasmDb(dbPath) {
+  const { Database: WasmDatabase } = require('node-sqlite3-wasm');
+  let raw;
+  try {
+    raw = new WasmDatabase(dbPath);
+  } catch (err) {
+    if (dbPath !== ':memory:') {
+      raw = new WasmDatabase(':memory:');
+    } else {
+      throw err;
+    }
+  }
+  return {
+    pragma(setting) {
+      raw.exec(`PRAGMA ${setting}`);
+    },
+    exec(sql) {
+      raw.exec(sql);
+    },
+    prepare(sql) {
+      const stmt = raw.prepare(sql);
+      return {
+        run: (...args) => stmt.run(bindWasmParams(args)),
+        get: (...args) => stmt.get(bindWasmParams(args)) ?? undefined,
+        all: (...args) => stmt.all(bindWasmParams(args)),
+      };
+    },
+    transaction(fn) {
+      return (...args) => {
+        raw.exec('BEGIN');
+        try {
+          const result = fn(...args);
+          raw.exec('COMMIT');
+          return result;
+        } catch (err) {
+          try {
+            raw.exec('ROLLBACK');
+          } catch {
+            // ignore rollback error if transaction already closed
+          }
+          throw err;
+        }
+      };
+    },
+    close() {
+      raw.close();
+    },
+  };
+}
+
+function openDatabase(dbPath, useWasm = Boolean(process.env.VERCEL)) {
+  if (!useWasm) {
+    try {
+      const NativeDatabase = require('better-sqlite3');
+      return new NativeDatabase(dbPath);
+    } catch {
+      return openWasmDb(dbPath);
+    }
+  }
+  return openWasmDb(dbPath);
+}
+
 /** Opens (or creates) the SQLite database and makes sure the tables exist. */
-function createDb(dbPath) {
+function createDb(dbPath, options = {}) {
   if (dbPath !== ':memory:') fs.mkdirSync(path.dirname(path.resolve(dbPath)), { recursive: true });
-  const db = new Database(dbPath);
+  const db = openDatabase(dbPath, options.useWasm);
   try {
     db.pragma('journal_mode = WAL');
   } catch {
