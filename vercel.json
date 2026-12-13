@@ -1,18 +1,11 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
+  "framework": null,
   "rewrites": [
     {
       "source": "/",
       "destination": "/index.html"
-    },
-    {
-      "source": "/health",
-      "destination": "/api/index.js"
-    },
-    {
-      "source": "/api/(.*)",
-      "destination": "/api/index.js"
     },
     {
       "source": "/(.*)",
@@ -21,9 +14,6 @@
   ],
   "functions": {
     "api/index.js": {
-      "includeFiles": "{public/**,node_modules/node-sqlite3-wasm/dist/**}"
-    },
-    "src/server.js": {
       "includeFiles": "{public/**,node_modules/node-sqlite3-wasm/dist/**}"
     }
   }
