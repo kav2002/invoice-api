@@ -55,6 +55,8 @@ function bindWasmParams(args) {
  */
 function openWasmDb(dbPath) {
   const { Database: WasmDatabase } = require('node-sqlite3-wasm');
+  // Ensure serverless file tracers (e.g. @vercel/nft) include the .wasm asset.
+  void path.join(path.dirname(require.resolve('node-sqlite3-wasm')), 'node-sqlite3-wasm.wasm');
   let raw;
   try {
     raw = new WasmDatabase(dbPath);

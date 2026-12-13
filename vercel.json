@@ -22,6 +22,9 @@
   "functions": {
     "api/index.js": {
       "includeFiles": "{public/**,node_modules/node-sqlite3-wasm/dist/**}"
+    },
+    "src/server.js": {
+      "includeFiles": "{public/**,node_modules/node-sqlite3-wasm/dist/**}"
     }
   }
 }
